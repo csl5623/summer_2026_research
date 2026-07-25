@@ -1,77 +1,66 @@
-CREATE TABLE vulnerability_tracking.package_metadata(
-    ID BIGINT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(255),
-    is_deprecated BOOL,
+truncate table package_metadata_v2;
+truncate table package_versions_v2;
+truncate table dependencies_v2;
+
+
+CREATE TABLE vulnerability_tracking.package_metadata_v2(
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) UNIQUE,
+    is_deprecated BOOL DEFAULT FALSE,
+    upload_time TIMESTAMP DEFAULT NOW()
 );
 
-##parent_version_id, could have many requirements. so its 1: M
-CREATE TABLE vulnerability_tracking.requirement(
-    id PRIMARY KEY
-    parent_version_id BIGINT,
-    requirement VARCHAR
-)
-
-CREATE TABLE vulnerability_tracking.dependencies(
-    parent_version_id BIGINT,
-    dependency_package_version_id BIGINT
-    PRIMARY KEY (parent_version_id,dependency_package_version_id)
-)
-
-CREATE TABLE vulnerability_tracking.package_versions(
-    id BIGINT PRIMARY KEY
-    package_id BIGINT FOREIGN KEY,
-    upload_time DATETIME,
-    string_version STRING
-    MAJOR INT,
-    MINOR INT,
-    MICRO INT,
-    PRE INT,
-    POST INT,
-    EPOCH INT
-)
-
-CREATE TABLE vulnerability_tracking.vulnerability(
-    ID BIGINT PRIMARY KEY,
-    name VARCHAR(255),
-    summary VARCHAR(100),
-    details TEXT,
-    modified DATETIME
+CREATE TABLE vulnerability_tracking.package_versions_v2(
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    package_name_id BIGINT UNSIGNED,
+    string_version VARCHAR(255),
+    MAJOR BIGINT UNSIGNED,
+    MINOR BIGINT UNSIGNED,
+    MICRO BIGINT UNSIGNED,
+    sequence_order INT,
+    CONSTRAINT package_version_pair UNIQUE (package_name_id,string_version,sequence_order)
 );
 
-CREATE TABLE vulnerability_tracking.affected_packages(
+
+CREATE TABLE vulnerability_tracking.dependencies_v2(
+    parent_version_id BIGINT UNSIGNED,
+    dependency_package_name_id BIGINT UNSIGNED,
+    specifier_string VARCHAR(4000),
+    lower_bound_order_number INT,
+    upper_bound_order_number INT
+);
+
+CREATE TABLE vulnerability_tracking.vulnerability_v2(
+    id VARCHAR(64) PRIMARY KEY,
+    summary TEXT,
+    modified TIMESTAMP,
+    published TIMESTAMP
+);
+
+CREATE TABLE vulnerability_tracking.affected_packages_v2(
+    vulnerability_id VARCHAR(64),
     package_version_id BIGINT,
-    vulnerability_id BIGINT,
-    PRIMARY KEY (package_version_id, vulnerability_id),
-)
-
-CREATE TABLE vulnerability_tracking.vulnerability_range(
-    id PRIMARY KEY
-    vulnerability_id BIGINT FOREIGN KEY,
-    introduced_pacakge_version_id BIGINT FOREIGN KEY,
-    fixed_package_version_id BIGINT FOREIGN KEY
-)
+    CONSTRAINT unique_vulnerable_packages UNIQUE (vulnerability_id,package_version_id)
+);
 
 
-##Query to find all dependencies in a package
-WITH RECURSIVE dependency_tree AS
-    (
-        SELECT d.dependency_package_version_id,
-               d.parent_version_id
-        FROM vulnerability_tracking.dependencies d
-        JOIN package_versions v ON v.id = d.parent_version_id
-        JOIN package_metadata p ON p.id = v.package_id
-        WHERE p.name = "typer" and v.string_version = "0.16.0"
 
-        UNION ALL
+CREATE TABLE vulnerability_tracking.CVE_v2(
+    vulnerability_id VARCHAR(64),
+    CVE_ID VARCHAR(64)
+);
 
-        SELECT child_rows.dependency_package_version_id,
-               child_rows.parent_version_id
-        FROM vulnerability_tracking.dependencies as child_rows
-        INNER JOIN dependency_tree as parent_rows
-        ON child_rows.parent_version_id = parent_rows.dependency_package_version_id
-    )
-SELECT p.name as parent ,v.string_version AS version ,p2.name as dependency , v2.string_version AS versions FROM dependency_tree d
-JOIN package_versions v ON v.id = d.parent_version_id
-JOIN package_versions v2 ON v2.id = d.dependency_package_version_id
-JOIN package_metadata p ON p.id = v.package_id
-JOIN package_metadata p2 ON p2.id = v2.package_id;
+CREATE TABLE vulnerability_tracking.vulnerability_range_v2(
+    vulnerability_id VARCHAR(64),
+    package_id BIGINT,
+
+    ##actual versions in database
+    introduced_version VARCHAR(64),
+    fixed_version VARCHAR(64),
+    last_affected_version VARCHAR(64),
+
+    ##oder number for querying
+    introduced_version_order_number BIGINT,
+    fixed_version_order_number BIGINT,
+    last_affected_version_order_number BIGINT
+);

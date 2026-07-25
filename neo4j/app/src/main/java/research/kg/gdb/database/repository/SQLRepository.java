@@ -329,4 +329,30 @@ public class SQLRepository {
 
         return affectedVersions;
     }
+
+
+    public List<Map<String, Object>> cve_ids(){
+
+        List<Map<String, Object>> cve_ids = new ArrayList<>();
+
+        try (Statement stm = conn.createStatement();){
+            stm.setFetchSize(100);
+            try(ResultSet rs = stm.executeQuery(
+            "select vulnerability_id, cve_id from CVE_v2");)
+            {
+                while(rs.next()){
+                    HashMap<String,Object> map = new HashMap<>();
+                    map.put("vuln_id",rs.getString("vulnerability_id"));
+                    map.put("cve_id",rs.getInt("cve_id"));
+                    cve_ids.add(map);
+            }
+
+            }
+          
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return cve_ids;
+    }
 }

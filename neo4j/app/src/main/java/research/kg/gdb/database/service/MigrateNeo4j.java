@@ -292,6 +292,23 @@ public class MigrateNeo4j {
 
     }
 
+    public void createCVENodes(){
+        
+        List<Map<String,Object>> cveList = sqlrepo.cve_ids();
+        String query = """
+            UNWIND $map AS row
+
+            MATCH (v:Vulnerability {id:row.vuln_id})
+            MERGE (cve:CVE {id:row.cve_id})
+            MERGE (cve)-[:MAPS_TO]->(v)
+            
+            """;
+
+        int batchSize = 1000;
+        
+        createNodesInBatches(query, batchSize, cveList);
+    }
+
 
     public void shutDownNeo4j(){
         this.neo4jConfig.shutdown();

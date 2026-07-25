@@ -69,36 +69,67 @@ public class VulnGraphDB {
 		Map<String, Object> parameters = new HashMap<>();
 		// envdrift
 		// pydantic
+		
         parameters.put("package","envdrift");
         parameters.put("version","10.8.0");
         
+
 		String query = """
-
-		MATCH (p:Package {name: $package})-[:HAS]->(v:Version {string_version: $version})
+        // MATCH (p:Package)-[:HAS]->(v:Version)
 		
-		MATCH path = (v) (
-			(src)-[r:REQUIRES]->(d:Package)-[:HAS]->(dep:Version)
-			WHERE r.version_lower_bound <= dep.order_number <= r.version_upper_bound
-		){1}
+		// MATCH path = ACYCLIC (v) (
+		// 	(:Version)-[r:REQUIRES]->(d:Package)-[:HAS]->(dep:Version)
+		// 	WHERE r.version_lower_bound <= dep.order_number <= r.version_upper_bound
+		// ){1,2}
 
-		UNWIND dep as individualDep
-		MATCH (vuln:Vulnerability)-[:AFFECTS_VERSION]->(individualDep)
-		MATCH (depPackage:Package)-[:HAS]->(individualDep)
+		// UNWIND dep as individualDep
+		// MATCH (vuln:Vulnerability)-[:AFFECTS_VERSION]->(individualDep)
+		
+        // return count(distinct v)
 
-		return depPackage.name, vuln.id, individualDep.string_version
+
+		CYPHER 25 
+        MATCH (vuln:Vulnerability)-[:AFFECTS_VERSION]->(v:Version)
+		
+		MATCH path = ACYCLIC (v) (
+		(t:Version)<-[:HAS]-(d:Package)<-[r:REQUIRES]-(parent_ver:Version)
+		WHERE r.version_lower_bound <= t.order_number <= r.version_upper_bound
+		){1,2}
+
+		UNWIND parent_ver as par_v
+
+		MATCH (par_v)<-[:HAS]-(p:Package)
+
+		RETURN vuln.id AS vulnerability_id, 
+       	count(DISTINCT p) AS total_affected_packages
+
 		""";
 
-		String query2 = """
 
+		String query3 = """
+		PROFILE
+		MATCH (v:Vulnerability)-[:AFFECTS]->(p:Package)
+		return count(distinct p) as vulnerablePackages
+
+		""";
+
+		String index_query = """
+		CREATE INDEX version_order_num_idx IF NOT EXISTS
+		FOR (v:Version) ON (v.order_number);
+		""";
 		
 
-		MATCH (vuln:Vulnerability)-[:AFFECTS]->(p:Package {name: $package})
-		return vuln.id
-		""";
+        // try (Transaction tx = neo4jConfig.getGraphDB().beginTx()){
+		// 	Result rs = tx.execute(query);
+		// 	System.out.println(rs.resultAsString());
+        //     tx.commit();
+		// }
+
 
 	// lsof /Users/carlalopez/dev/summer_research/summer_2026_research/neo4j/DB_FOLDER/database/data/databases/store_lock
     	try (Transaction tx = neo4jConfig.getGraphDB().beginTx()){
-			Result rs = tx.execute(query,parameters);
+			Result rs = tx.execute(query3);
+			System.out.println("printing this");
 			System.out.println(rs.resultAsString());
             tx.commit();
 		}

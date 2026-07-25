@@ -126,10 +126,12 @@ def process_requirement_ranges(r:Requirement,packages_versions_map,parent_versio
         if lower_version:
             lower_bound_v = find_closest_version_lower_bound(versions,lower_version,lower_is_inclusive)
             if(name,lower_bound_v) in versions_id_map:
+                ##instead of adding order number, add id
                 lower_bound_order_number = versions_id_map[(name,lower_bound_v)][1]
         if upper_version:
             upper_bound_v = find_closes_version_upper_bound(versions,upper_version,upper_is_inclusive)  
             if(name,upper_bound_v) in versions_id_map:
+                ##instead of adding order number, add id
                 upper_bound_order_number = versions_id_map[(name,upper_bound_v)][1] 
         ranges_list.append({
                     "parent_version_id":parent_version_id,
@@ -190,7 +192,7 @@ def openZipFile(path):
     conn.close()
     print("FINISHED LOADING ALL DATA :)-----")  
              
-openZipFile(PYPI_DATA_ZIP)
+# openZipFile(PYPI_DATA_ZIP)
                
 
     
