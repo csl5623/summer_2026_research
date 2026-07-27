@@ -249,7 +249,7 @@ public class MigrateNeo4j {
     }
 
     public void vulnLastAffected(){
-        List<Map<String,Object>> vulnOnPackage = sqlrepo.getVulnerabilityIntroduced();
+        List<Map<String,Object>> vulnOnPackage = sqlrepo.getVulnerabilityLastAffected();
         String query = """
             UNWIND $map AS row
             MATCH (v:Version {id:row.version_id})

@@ -157,29 +157,18 @@ public class Neo4jQueries {
 
         String query = """
         
-        CYPHER 25 MATCH (v:Vulnerability)-[:AFFECTS]->(p:Package)
-        WHERE EXISTS {(v)-[:LAST_AFFECTED]->(ver:Version)<-[:HAS]-(p)}
+        CYPHER 25 MATCH (vuln:Vulnerability)
+		WHERE EXISTS {(vuln)-[:LAST_AFFECTED]->(ver:Version)}
         OR (
-            NOT EXISTS { (v)-[:FIXED_IN]->(fix:Version)<-[:HAS]-(p) }
-            AND NOT EXISTS { (v)-[:LAST_AFFECTED]->(last:Version)<-[:HAS]-(p)}
+            NOT EXISTS { (vuln)-[:FIXED_IN]->(fix:Version)}
+            AND NOT EXISTS { (vuln)-[:LAST_AFFECTED]->(last:Version)}
         ) 
             
-        return count(distinct p) as count_p
+        return count(distinct vuln)
         
 		""";
         try (Transaction tx = neo4jConfig.getGraphDB().beginTx()){
 			Result rs = tx.execute(query);
-			System.out.println(rs.resultAsString());
-            tx.commit();
-		}
-
-        String query2 = """
-        
-        MATCH (vuln:Vulnerability)-[:AFFECTS]->(p:Package)
-		""";
-
-        try (Transaction tx = neo4jConfig.getGraphDB().beginTx()){
-			Result rs = tx.execute(query2);
 			System.out.println(rs.resultAsString());
             tx.commit();
 		}
@@ -224,6 +213,13 @@ public class Neo4jQueries {
 		
 		    RETURN path, vuln.id, dependencyNodes.string_version
 		""";
+
+        try (Transaction tx = neo4jConfig.getGraphDB().beginTx()){
+			Result rs = tx.execute(query);
+			System.out.println(rs.resultAsString());
+            tx.commit();
+		}
+
 
     }
 

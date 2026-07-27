@@ -31,7 +31,7 @@ public class SQLRepository {
         try ( Statement stmt = conn.createStatement();){
        
         stmt.setFetchSize(1000);
-        try(ResultSet rs = stmt.executeQuery("SELECT id,name, is_deprecated , upload_time FROM package_metadata_v2");){
+        try(ResultSet rs = stmt.executeQuery("SELECT id,name, is_deprecated , created_time, updated_time FROM package_metadata_v2");){
             list = new ArrayList<>();
             while( rs.next()){
                 int id = rs.getInt("id");
@@ -42,7 +42,6 @@ public class SQLRepository {
                 list.add(p);
             }
         }
-        
         
         } catch (Exception e) {
             System.out.println(e);
