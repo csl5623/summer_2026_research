@@ -10,15 +10,14 @@ import mysql.connector
 from zipfile import ZipFile
 from itertools import batched
 from packaging.version import Version, parse
-from packaging.specifiers import SpecifierSet
-from packaging.requirements import Requirement
 from itertools import batched
-import findingRanges as r
+from google.cloud import bigquery
 
 conn = mysql.connector.connect(user='root', password='carlitaxbarca',
                               database='vulnerability_tracking', allow_local_infile=True)
 cursor = conn.cursor(buffered=True)
 basepath = os.path.dirname(__file__)
+
 
 DATA_DIRECTORY = "initial_data"
 PYPI_DATA_ZIP = "pypi_metadata.zip"
@@ -28,19 +27,72 @@ CSV_DIRECTORY_PATH = os.path.abspath(os.path.join(basepath, "csv"))
 BATCH_SIZE = 5000
 
 package_query = """
-                INSERT IGNORE INTO package_metadata_v2(name)
-                VALUES (%s)
+                INSERT IGNORE INTO package_metadata_v3(name,upload_time)
+                VALUES (%s,%s)
                 ON DUPLICATE KEY UPDATE id=id;
                 """
-requirements_query = """
-                INSERT IGNORE INTO package_requirements_v2(package_version_id,requirement)
-                VALUES (%(package_version_id)s, %(req)s) 
-"""
+
 
 ##from PEP: https://peps.python.org/pep-0503/#normalized-names
+##https://packaging.python.org/en/latest/specifications/name-normalization/#name-format
+
 
 def normalize(name):
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+PROJECT_ID = "vernal-cargo-508700-t8"
+os.environ["GOOGLE_CLOUD_PROJECT"] = PROJECT_ID
+
+def test_pypi_sandbox_query(packages_version_map):
+    client = bigquery.Client(project=PROJECT_ID)
+    query = """
+        SELECT 
+            name AS package_name, 
+            version, 
+            requires_dist,
+            upload_time
+        FROM 
+            `bigquery-public-data.pypi.distribution_metadata`
+        ORDER by upload_time desc
+    """
+    print("get bigquery results")
+    
+    query_job = client.query(query)
+    results = query_job.result()
+    seen_packages = set()
+    count = 0
+    for data in results:
+        if count == 0:
+            max_upload_time = {"max_upload_time" :data.upload_time}
+            with open("bigquery_timestamp_sync.json", "w") as file:
+                    json.dump(max_upload_time,file, default=str)
+            count +=1
+        name = normalize(data.name)
+        try:
+            v = parse(data.version)
+        except Exception as e:
+            continue                
+        if name not in seen_packages:
+            seen_packages.add((name,)) 
+        if name not in packages_version_map:
+            packages_version_map[name] = set()
+        packages_version_map[name].add(v)                          
+    insert_package_names(seen_packages)
+    print(f"FINISHED PROCESSING ALL DATA")
+    
+def save_data_in_json_file(data):
+     ##insert dependencies of new versions in json file to process later
+    dependency = {
+        "name":data.name,
+        "version":data.version,
+        "dependency": data.requires_dist,
+        "upload_time":data.upload_time
+    }
+                        
+    with open("dependencies.jsonl", "a") as file:
+        file.write(json.dumps(dependency,default=str) + "\n")
+    pass
     
 def read_json_file(zip,jsonFile,packages_version_map):
     seen_packages = set()
@@ -112,11 +164,11 @@ def upsert_versions(versions_dict,conn):
         return 
     cursor = conn.cursor(buffered=True)
     sql_query = """
-    INSERT INTO package_versions_v2(package_name_id, string_version, major, minor, micro,sequence_order)
+    INSERT INTO package_versions_v3(package_name_id, string_version, major, minor, micro,sequence_order)
     SELECT p.id, %(string_version)s,%(major)s, %(minor)s,%(micro)s,%(sequence_order)s
-    FROM package_metadata_v2 p
+    FROM package_metadata_v3 p
     WHERE p.name = %(name)s
-    ON DUPLICATE KEY UPDATE package_versions_v2.id=package_versions_v2.id;
+    ON DUPLICATE KEY UPDATE package_versions_v3.id=package_versions_v3.id;
     """
     versions_args = structure_version_dict(versions_dict)
     for chunk in batched(versions_args, 1000):

@@ -148,7 +148,7 @@ def wildcard_ranges(op,v:str):
     ]
 
 def standard_ranges(op,v):
-    min_version  =Version("0.dev0")
+    min_version=Version("0.dev0")
     try:
         version = Version(v)
     except Exception as e:

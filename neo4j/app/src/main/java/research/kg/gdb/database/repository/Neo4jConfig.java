@@ -1,45 +1,14 @@
 package research.kg.gdb.database.repository;
 
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.time.Duration;
-import java.util.Map;
 
-import org.neo4j.common.DependencyResolver;
 import org.neo4j.configuration.GraphDatabaseSettings;
+import org.neo4j.configuration.connectors.BoltConnector;
+import org.neo4j.configuration.helpers.SocketAddress;
 import org.neo4j.dbms.api.DatabaseManagementService;
 import org.neo4j.dbms.api.DatabaseManagementServiceBuilder;
 import org.neo4j.graphdb.GraphDatabaseService;
-import org.neo4j.graphdb.Result;
-import org.neo4j.graphdb.Transaction;
-
-import org.neo4j.kernel.api.procedure.GlobalProcedures;
-import org.neo4j.kernel.internal.GraphDatabaseAPI;
-
-import apoc.ApocConfig;
-
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
-import java.util.stream.Collectors;
-
-import org.neo4j.dbms.api.DatabaseManagementService;
-import org.neo4j.dbms.api.DatabaseManagementServiceBuilder;
-import org.neo4j.graphdb.GraphDatabaseService;
-import org.neo4j.graphdb.Node;
-import org.neo4j.graphdb.Result;
-import org.neo4j.graphdb.Transaction;
-import org.neo4j.io.fs.FileUtils;
-import org.neo4j.kernel.api.procedure.GlobalProcedures;
-import org.neo4j.kernel.internal.GraphDatabaseAPI;
-import research.kg.gdb.database.model.*;
-import research.kg.gdb.database.model.Package;
 
 public class Neo4jConfig {
 
@@ -58,9 +27,12 @@ public class Neo4jConfig {
 				.setConfig(GraphDatabaseSettings.preallocate_logical_logs, false)
 				.setConfig(GraphDatabaseSettings.memory_transaction_database_max_size, 0l)
 				// This cleans the transaction files every 5 secs.
-				.setConfig(GraphDatabaseSettings.check_point_interval_time, Duration.ofSeconds(5l));
+				.setConfig(GraphDatabaseSettings.check_point_interval_time, Duration.ofSeconds(5l))
+				.setConfig(BoltConnector.enabled, true)
+    			.setConfig(BoltConnector.listen_address, new SocketAddress("localhost", 7687));
 
 		DatabaseManagementService service = builder.build();
+
 
 		registerShutdownHook(service);
 

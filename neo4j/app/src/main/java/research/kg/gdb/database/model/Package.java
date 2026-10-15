@@ -10,11 +10,13 @@ public class Package {
     private String name;
     private boolean isDeleted;
     private Timestamp upload_time;
+    private Timestamp created_at;
 
-    public Package(int id, String name, boolean isDeleted, Timestamp upload_time) {
+    public Package(int id, String name, boolean isDeleted,Timestamp created_at, Timestamp upload_time) {
         this.id = id;
         this.name = name;
         this.isDeleted = isDeleted;
+        this.created_at = created_at;
         this.upload_time = upload_time;
 
     }
@@ -49,6 +51,14 @@ public class Package {
 
     public void setUpload_time(Timestamp upload_time) {
         this.upload_time = upload_time;
+    }
+
+    public Timestamp getCreatedAt() {
+        return created_at;
+    }
+
+    public void setCreatedAt(Timestamp createdAt) {
+        this.created_at = createdAt;
     }
 
 }

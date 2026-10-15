@@ -9,9 +9,16 @@ from packaging.requirements import Requirement
 from pathlib import Path
 import json 
 from datetime import datetime, timezone
+basepath = os.path.dirname(__file__)
+DATA_DIRECTORY = "initial_data"
+OSV_DATA = "all"
+OSV_TEST_DATA = "test"
+ALL_OSV_DATA_TEST = os.path.abspath(os.path.join(basepath, '../..', DATA_DIRECTORY,OSV_TEST_DATA))
+ALL_OSV_DATA = os.path.abspath(os.path.join(basepath, '../..', DATA_DIRECTORY,OSV_DATA))
+UPDATE_DIRECTORY = os.path.abspath(os.path.join(basepath,'../..',"update","last_upload_time_vuln.json"))
 
 query_fetch = f"""
-                select name from package_metadata
+                select name from package_metadata_v
                 """
 def normalize(name):
     return re.sub(r"[-_.]+", "-", name).lower()
@@ -36,7 +43,7 @@ def process_vulnerability(vulnerability,conn,dict_package_versions,batch_list,ra
         if alias_id.startswith("CVE-"):
            CVE_SET.add((vuln_id,alias_id))
            continue 
-        query = "SELECT EXISTS(SELECT 1 FROM vulnerability WHERE id = %s) AS value_exists"
+        query = "SELECT EXISTS(SELECT 1 FROM vulnerability_v2 WHERE id = %s) AS value_exists"
         exists_cursor.execute(query, (alias_id,))
         result = exists_cursor.fetchone()
         if result[0]:
@@ -68,7 +75,7 @@ def process_vulnerability(vulnerability,conn,dict_package_versions,batch_list,ra
 def insert_CVE(CVE_list,conn):
     cur= conn.cursor(buffered=True)   
     insert_CVE_query = """
-    INSERT INTO CVE_v2(vulnerability_id,CVE_ID)
+    INSERT INTO CVE_v3(vulnerability_id,CVE_ID)
     VALUES (%s , %s) 
     """
     cur.executemany(insert_CVE_query,CVE_list)
@@ -78,8 +85,8 @@ def insert_CVE(CVE_list,conn):
 def get_all_package_versions(conn):
     local_cursor = conn.cursor(buffered=True)
     query_fetch = f"""
-        select v.id,p.name, v.string_version, v.sequence_order from package_versions_v2 v
-        JOIN package_metadata_v2 p ON p.id = v.package_name_id
+        select v.id,p.name, v.string_version, v.sequence_order from package_versions_v3 v
+        JOIN package_metadata_v3 p ON p.id = v.package_name_id
     """
     
     local_cursor.execute(query_fetch)
@@ -100,9 +107,9 @@ def get_all_package_versions(conn):
 def insert_vulnerabilities(batch_list,conn):
     insert_cursor= conn.cursor(buffered=True)
     insert_query = """
-    INSERT INTO vulnerability_v2(id, summary, modified, published)
+    INSERT INTO vulnerability_v3(id, summary, modified, published)
     VALUES(%s, %s, %s, %s)
-    ON DUPLICATE KEY UPDATE vulnerability_v2.id = vulnerability_v2.id
+    ON DUPLICATE KEY UPDATE vulnerability_v3.id = vulnerability_v3.id
     """
     insert_cursor.executemany(insert_query,batch_list)
     conn.commit()
@@ -111,7 +118,7 @@ def insert_vulnerabilities(batch_list,conn):
 def insert_affected_packages(batch_list,conn):
     affected_versions_cursor= conn.cursor(buffered=True)
     insert_affected_packages_query = """
-    INSERT IGNORE INTO affected_packages_v2(vulnerability_id,package_version_id)
+    INSERT IGNORE INTO affected_packages_v3(vulnerability_id,package_version_id)
     VALUES (%s,%s) 
     """
     affected_versions_cursor.executemany(insert_affected_packages_query,batch_list)
@@ -121,7 +128,7 @@ def insert_affected_packages(batch_list,conn):
 def insert_vulnerability_range(ranges_list,conn):
     vulnerability_range_cursor = conn.cursor(buffered=True)
     insert_vuln_range_query = """
-    INSERT INTO vulnerability_range_v2(package_id,vulnerability_id, introduced_version, fixed_version, last_affected_version,introduced_version_order_number,fixed_version_order_number,last_affected_version_order_number)
+    INSERT INTO vulnerability_range_v3(package_id,vulnerability_id, introduced_version, fixed_version, last_affected_version,introduced_version_order_number,fixed_version_order_number,last_affected_version_order_number)
     SELECT p.id, %(vuln_id)s,%(introduced)s, %(fixed)s, %(last_affected)s, %(introduced_order_number)s, %(fixed_order_number)s,%(last_affected_order_number)s
     FROM package_metadata_v2 p
     WHERE p.name = %(package_name)s
@@ -251,7 +258,8 @@ def handle_events_object(name,vuln_id,events,sorted_versions,versions_id_map):
             
             value = None
             if (name,closed_introduced) in versions_id_map:
-                value = versions_id_map[(name,closed_introduced)][1]
+                ##add version id instead of order number
+                value = versions_id_map[(name,closed_introduced)][0]
             
             current_range = {
               "vuln_id" : vuln_id,
@@ -269,7 +277,8 @@ def handle_events_object(name,vuln_id,events,sorted_versions,versions_id_map):
             
             value = None
             if (name,res) in versions_id_map:
-                value = versions_id_map[(name,res)][1]
+                ##add version id instead of order number
+                value = versions_id_map[(name,res)][0]
             
             current_range["fixed_order_number"] = value
             current_range["fixed"] = fixed
@@ -282,7 +291,8 @@ def handle_events_object(name,vuln_id,events,sorted_versions,versions_id_map):
             
             value = None
             if (name,res) in versions_id_map:
-                value = versions_id_map[(name,res)][1]
+                ##add version id instead of order number
+                value = versions_id_map[(name,res)][0]
             
             current_range["last_affected_order_number"] = value
             grouped_ranges.append(current_range)
@@ -334,6 +344,18 @@ def versions_filtering(package_stored_versions,introduced,fixed,last_affected):
         return sorted(list(combined_specifier.filter(package_stored_versions)))
     return list()
 
+def writeLastModifiedDate(conn):
+    query = """
+    select LEAST(max(published),max(modified)) as lastUpdated from vulnerability_tracking.vulnerability_v2;
+    """
+    mod_date_cursor = conn.cursor(buffered=True)
+    mod_date_cursor.execute(query)
+    query_result = mod_date_cursor.fetchall()
+    last_modified_date = query_result[0][0]
+    with open(UPDATE_DIRECTORY, "w") as file:
+            last_upload_time = {"last_upload_time":last_modified_date}
+            json.dump(last_upload_time,file, default=str)
+    
 
 def read_OSV_file(directory):
     conn = mysql.connector.connect(user='root', password='carlitaxbarca',
@@ -365,6 +387,7 @@ def read_OSV_file(directory):
                     cve_batch.clear()
                 process_vulnerability(vulnerability,conn,packages_versions_map,vulnerability_batch_list,ranges_batch,versions_batch,cve_batch,versions_id_map)
         print(f"Finished procesing: {file}")
+    
     if vulnerability_batch_list:
         insert_vulnerabilities(vulnerability_batch_list,conn)
     if versions_batch:
@@ -373,15 +396,10 @@ def read_OSV_file(directory):
         insert_vulnerability_range(ranges_batch,conn)
     if cve_batch:
         insert_CVE(cve_batch,conn)
+    
     if conn:
         conn.close()
 
-basepath = os.path.dirname(__file__)
-DATA_DIRECTORY = "initial_data"
-OSV_DATA = "all"
-OSV_TEST_DATA = "test"
-ALL_OSV_DATA_TEST = os.path.abspath(os.path.join(basepath, '../..', DATA_DIRECTORY,OSV_TEST_DATA))
-ALL_OSV_DATA = os.path.abspath(os.path.join(basepath, '../..', DATA_DIRECTORY,OSV_DATA))
 
 
 read_OSV_file(ALL_OSV_DATA)

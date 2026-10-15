@@ -2,27 +2,12 @@ package research.kg.gdb.database.service;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.util.Map;
-
-
-import org.neo4j.graphdb.GraphDatabaseService;
-import org.neo4j.graphdb.Result;
-import org.neo4j.graphdb.Transaction;
 
 
 import research.kg.gdb.database.repository.SQLRepository;
 import research.kg.gdb.database.repository.Neo4jConfig;
 
-import org.neo4j.graphdb.Transaction;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import org.neo4j.graphdb.GraphDatabaseService;
-
-
-
-import research.kg.gdb.database.model.Package;
 
 public class VulnGraphDB {
 
@@ -48,7 +33,6 @@ public class VulnGraphDB {
 		migrate.shutDownNeo4j();
 	}
 
-	
 	public static void main(String[] args) {
 		final String neo4jFolder = "DB_FOLDER", database = "database";
 		
@@ -61,41 +45,50 @@ public class VulnGraphDB {
 		} catch (Exception e) {
 			
 		}
+		
 		SQLRepository sqlrepo = new SQLRepository(conn);
 		Neo4jConfig neo4jConfig = new Neo4jConfig(neo4jFolder, database);
 
+		MigrateNeo4j neo4jMigrate = new MigrateNeo4j(sqlrepo,neo4jConfig);
+		UpdateNeo4j updateClass = new UpdateNeo4j(sqlrepo, neo4jConfig);
+		// neo4jMigrate.createCVENodes();
+		// neo4jMigrate.exportDatabase("GRAPH_ML.graphml");
+
+		try {
+			
+			// neo4jMigrate.migrateInitialLoad();
+			// String lsSQL = updateClass.getLatestUpdateTime();
+			// sqlrepo.updatePackage(lsSQL);
+			// updateClass.PackageOnPackageRelationship();
+			// updateClass.versionOnPackageRelationship();
+		}catch (Exception e){
+			
+		}
 		
-		// MigrateNeo4j migrate = new MigrateNeo4j(sqlrepo, neo4jConfig);
-		// migrate.vulnLastAffected();
-		
+
 		// Map<String, Object> parameters = new HashMap<>();
 		// // envdrift
 		// // pydantic
 		
-        // parameters.put("package","envdrift");
-        // parameters.put("version","10.8.0");
-        
-
-		String query3 = """
+        // parameters.put("package","requests");
+        // parameters.put("version","2.32.2");
 		
-        CYPHER 25 MATCH (vuln:Vulnerability)
-		WHERE EXISTS {(vuln)-[:LAST_AFFECTED]->(ver:Version)}
-        OR (
-            NOT EXISTS { (vuln)-[:FIXED_IN]->(fix:Version)}
-            AND NOT EXISTS { (vuln)-[:LAST_AFFECTED]->(last:Version)}
-        ) 
-            
-        return count(distinct vuln)
-		""";
-// 7905
+		// String query = """
 
-	// lsof /Users/carlalopez/dev/summer_research/summer_2026_research/neo4j/DB_FOLDER/database/data/databases/store_lock
-    	try (Transaction tx = neo4jConfig.getGraphDB().beginTx()){
-			Result rs = tx.execute(query3);
-			System.out.println("printing this");
-			System.out.println(rs.resultAsString());
-            tx.commit();
-		}
+		
+		
+		// """;	
+		
+		// // String query = """
+		// // 	MATCH (:CVE) RETURN count(*) AS totalFriends
+        // // """;
+            
+        // try(Transaction tx = neo4jConfig.getGraphDB().beginTx()){
+		// 	Result rs = tx.execute(query);
+		// 	System.out.println(rs.resultAsString());
+        //     tx.commit();
+		// }
+
 		neo4jConfig.shutdown();
 	}
 

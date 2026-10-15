@@ -70,7 +70,8 @@ public class Neo4jQueries {
 			MATCH (depPack:Package)-[:HAS]->(n)
 			WHERE depPack.name <> $package
 			RETURN depPack.name, count(DISTINCT n)	
-        """;
+            """;
+            
         try(Transaction tx = neo4jConfig.getGraphDB().beginTx()){
 			Result rs = tx.execute(query,parameters);
 			System.out.println(rs.resultAsString());

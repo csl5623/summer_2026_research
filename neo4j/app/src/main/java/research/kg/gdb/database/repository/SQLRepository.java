@@ -1,17 +1,17 @@
 package research.kg.gdb.database.repository;
 
-import java.math.BigInteger;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.sql.PreparedStatement;
 
 import research.kg.gdb.database.model.Package;
-import research.kg.gdb.database.model.Version;
 
 public class SQLRepository {
     
@@ -31,14 +31,15 @@ public class SQLRepository {
         try ( Statement stmt = conn.createStatement();){
        
         stmt.setFetchSize(1000);
-        try(ResultSet rs = stmt.executeQuery("SELECT id,name, is_deprecated , created_time, updated_time FROM package_metadata_v2");){
+        try(ResultSet rs = stmt.executeQuery("SELECT id,name, is_deprecated, created_at, updated_at FROM package_metadata_v3");){
             list = new ArrayList<>();
             while( rs.next()){
                 int id = rs.getInt("id");
                 String name = (String) rs.getString("name");
                 Boolean isDeprecated = (Boolean) rs.getBoolean("is_deprecated");
-                Timestamp ut = rs.getTimestamp("upload_time");
-                Package p = new Package(id,name,isDeprecated,ut);
+                Timestamp created_at = rs.getTimestamp("created_at");
+                Timestamp ut = rs.getTimestamp("updated_at");
+                Package p = new Package(id,name,isDeprecated,created_at,ut);
                 list.add(p);
             }
         }
@@ -59,14 +60,17 @@ public class SQLRepository {
 
             stmt.setFetchSize(100);
             
-            try (ResultSet rs = stmt.executeQuery("SELECT id,package_name_id,string_version,sequence_order from package_versions_v2");) {
+            try (ResultSet rs = stmt.executeQuery("SELECT id,package_name_id,string_version,sequence_order,upload_time,updated_at from package_versions_v3");) {
                 
             while(rs.next()){
+                SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
+                String formattedDate = sdf.format(rs.getTimestamp("updated_at"));
                 Map<String, Object> map = Map.of(
                 "id", rs.getInt("id"),
                 "package_name_id", rs.getInt("package_name_id"),
                 "string_version",rs.getString("string_version"),
-                "sequence_order",rs.getInt("sequence_order")
+                "sequence_order",rs.getInt("sequence_order"),
+                "updated_at",formattedDate
                 );
 
 			version_maps.add(map);
@@ -94,7 +98,7 @@ public class SQLRepository {
 
             
             stmt.setFetchSize(100);
-            try(ResultSet rs = stmt.executeQuery("SELECT distinct v.package_name_id as parent_package, d.dependency_package_name_id as dependency_package FROM dependencies_v2 d JOIN package_versions_v2 v ON d.parent_version_id = v.id;");)
+            try(ResultSet rs = stmt.executeQuery("SELECT distinct v.package_name_id as parent_package, d.dependency_package_name_id as dependency_package FROM dependencies_v3 d JOIN package_versions_v3 v ON d.parent_version_id = v.id;");)
             {
 
                 while(rs.next()){
@@ -103,7 +107,6 @@ public class SQLRepository {
                     "dependency", rs.getInt("dependency_package")
                     );
                     PackageOnPackageMap.add(map);
-
                 }
 
             }
@@ -112,8 +115,7 @@ public class SQLRepository {
            e.printStackTrace();
         }
         
-        return PackageOnPackageMap;
-        
+        return PackageOnPackageMap; 
     }
 
 
@@ -124,19 +126,19 @@ public class SQLRepository {
         try (Statement stmt = conn.createStatement();){
             stmt.setFetchSize(100);
 
-            try(ResultSet rs = stmt.executeQuery("SELECT * FROM dependencies_v2 d");)
+            try(ResultSet rs = stmt.executeQuery("SELECT * FROM dependencies_v3 d");)
             {
                 
                 while(rs.next()){
-
                     Map<String, Object> map = new HashMap<>();
                     map.put("parent", rs.getInt("parent_version_id"));
                     map.put("dependency_package_name_id",rs.getInt("dependency_package_name_id"));
                     map.put("constraint",rs.getString("specifier_string"));
-                    map.put("lower_bound",rs.getInt("lower_bound_order_number"));
-                    map.put("upper_bound",rs.getInt("upper_bound_order_number"));
+                    //this is the version id
+                    map.put("version_lb_id",rs.getInt("lower_bound_order_number"));
+                    //this is the version id
+                    map.put("version_up_id",rs.getInt("upper_bound_order_number"));
 			        PackageOnPackageMap.add(map);
-
                 }
 
             }
@@ -260,9 +262,7 @@ public class SQLRepository {
                 }
             }
             
-
-            
-            
+     
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -342,7 +342,7 @@ public class SQLRepository {
                 while(rs.next()){
                     HashMap<String,Object> map = new HashMap<>();
                     map.put("vuln_id",rs.getString("vulnerability_id"));
-                    map.put("cve_id",rs.getInt("cve_id"));
+                    map.put("cve_id",rs.getString("cve_id"));
                     cve_ids.add(map);
             }
 
@@ -353,5 +353,95 @@ public class SQLRepository {
         }
 
         return cve_ids;
+    }
+
+    public List<Package> updatePackage(String lastUpdatedTime){
+        List<Package> list = null;
+        try ( PreparedStatement stmt = conn.prepareStatement("SELECT id,name,is_deprecated,updated_at,created_at FROM package_metadata_v3 where updated_at > timestamp(?)")){
+        stmt.setString(1, lastUpdatedTime);
+        stmt.setFetchSize(1000);
+        try(ResultSet rs = stmt.executeQuery();){
+            list = new ArrayList<>();
+            while( rs.next()){
+                int id = rs.getInt("id");
+                String name = (String) rs.getString("name");
+                Boolean isDeprecated = (Boolean) rs.getBoolean("is_deprecated");
+                Timestamp created_at = rs.getTimestamp("created_at");
+                Timestamp ut = rs.getTimestamp("updated_at");
+                Package p = new Package(id,name,isDeprecated,created_at,ut);
+                list.add(p);
+            }
+        }
+        
+        } catch (Exception e) {
+            System.out.println(e);
+        }
+       
+        return list;
+    }
+
+
+    public List<Map<String, Object>> updateVersions(String lastUpdatedTime){
+        List<Map<String, Object>> version_maps = new ArrayList<>();
+        try ( PreparedStatement stmt = conn.prepareStatement("SELECT id,package_name_id,string_version,sequence_order,upload_time,updated_at from package_versions_v3 where updated_at > timestamp(?)")){
+        stmt.setString(1, lastUpdatedTime);
+        stmt.setFetchSize(1000);
+        try (ResultSet rs = stmt.executeQuery();) {
+                
+            while(rs.next()){
+                SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
+                String formattedDate = sdf.format(rs.getTimestamp("updated_at"));
+                Map<String, Object> map = Map.of(
+                "id", rs.getInt("id"),
+                "package_name_id", rs.getInt("package_name_id"),
+                "string_version",rs.getString("string_version"),
+                "sequence_order",rs.getInt("sequence_order"),
+                "updated_at",formattedDate
+                );
+			    version_maps.add(map);
+            }
+        }
+        
+        } catch (Exception e) {
+            System.out.println(e);
+        }
+       
+        return version_maps;
+    }
+
+
+    public List<Map<String, Object>>  updatePackageOnPackage(String lastUpdate){
+
+        List<Map<String, Object>> PackageOnPackageMap = new ArrayList<>();
+
+        String query = 
+        "SELECT distinct v.package_name_id as parent_package, d.dependency_package_name_id as dependency_package FROM dependencies_v3 d JOIN package_versions_v3 v ON d.parent_version_id = v.id where v.updated_at > timestamp(?)";
+     
+        try (PreparedStatement stmt = conn.prepareStatement(query);){
+
+            stmt.setString(1, lastUpdate);
+            stmt.setFetchSize(100);
+            try(ResultSet rs = stmt.executeQuery();)
+            {
+                while(rs.next()){
+
+                    Integer dependency = rs.getObject("dependency", Integer.class); 
+
+                    if(dependency != null){
+                        Map<String, Object> map = Map.of(
+                        "parent", rs.getInt("parent_package"),
+                        "dependency", rs.getInt("dependency_package")
+                        );
+                        PackageOnPackageMap.add(map);
+                    } 
+                }
+
+            }
+  
+        } catch (Exception e) {
+           e.printStackTrace();
+        }
+        
+        return PackageOnPackageMap; 
     }
 }

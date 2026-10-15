@@ -24,8 +24,8 @@ PYPI_DATA_ZIP = "pypi_metadata.zip"
 def get_all_package_versions(conn):
     local_cursor = conn.cursor(buffered=True)
     query_fetch = f"""
-        select v.id,p.name, v.string_version, v.sequence_order from package_versions_v2 v
-        JOIN package_metadata_v2 p ON p.id = v.package_name_id
+        select v.id,p.name, v.string_version, v.sequence_order from package_versions_v3 v
+        JOIN package_metadata_v3 p ON p.id = v.package_name_id
     """
     local_cursor.execute(query_fetch)
     query_result = local_cursor.fetchall()
@@ -83,9 +83,9 @@ def upsert_dependencies(batch_list,conn):
         return 
     cursor = conn.cursor(buffered=True)
     sql_query = """
-    INSERT INTO dependencies_v2(dependency_package_name_id, parent_version_id, specifier_string,lower_bound_order_number,upper_bound_order_number)
+    INSERT INTO dependencies_v3(dependency_package_name_id, parent_version_id, specifier_string,lower_bound_order_number,upper_bound_order_number)
     SELECT p.id, %(parent_version_id)s, %(spec)s,%(lower_bound)s,%(upper_bound)s
-    FROM package_metadata_v2 p
+    FROM package_metadata_v3 p
     WHERE p.name = %(child_package_name)s
     """
     print("INSERTING DEPENDENCIES-------------")
@@ -127,12 +127,12 @@ def process_requirement_ranges(r:Requirement,packages_versions_map,parent_versio
             lower_bound_v = find_closest_version_lower_bound(versions,lower_version,lower_is_inclusive)
             if(name,lower_bound_v) in versions_id_map:
                 ##instead of adding order number, add id
-                lower_bound_order_number = versions_id_map[(name,lower_bound_v)][1]
+                lower_bound_order_number = versions_id_map[(name,lower_bound_v)][0]
         if upper_version:
             upper_bound_v = find_closes_version_upper_bound(versions,upper_version,upper_is_inclusive)  
             if(name,upper_bound_v) in versions_id_map:
                 ##instead of adding order number, add id
-                upper_bound_order_number = versions_id_map[(name,upper_bound_v)][1] 
+                upper_bound_order_number = versions_id_map[(name,upper_bound_v)][0] 
         ranges_list.append({
                     "parent_version_id":parent_version_id,
                     "child_package_name":name,
@@ -192,7 +192,7 @@ def openZipFile(path):
     conn.close()
     print("FINISHED LOADING ALL DATA :)-----")  
              
-# openZipFile(PYPI_DATA_ZIP)
+openZipFile(PYPI_DATA_ZIP)
                
 
     

@@ -13,6 +13,8 @@ dependencies {
 
     implementation ('org.neo4j.procedure:apoc-core:2026.05.0')
     implementation ('org.neo4j.procedure:apoc-common:2026.05.0')
+    implementation ("com.fasterxml.jackson.core:jackson-core:2.22.3")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.22.3")
 }
 
 java {
