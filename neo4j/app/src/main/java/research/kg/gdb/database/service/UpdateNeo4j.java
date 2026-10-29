@@ -262,13 +262,6 @@ public class UpdateNeo4j{
         int batchSize = 1000;
         createNodesInBatches(query, batchSize, vulnOnPackage);
     }
-
-    
-
-
-
-
-
     //this will work similarly to the dependencies using the graph sync table
     public void vulnIntroducedRel(){
         List<Map<String,Object>> vulnOnPackage = sqlrepo.getVulnerabilityIntroduced();
@@ -311,9 +304,6 @@ public class UpdateNeo4j{
         createNodesInBatches(query, batchSize, vulnOnPackage);
 
     }
-
-
-
     public void createCVENodes(){
         List<Map<String,Object>> cveList = sqlrepo.cve_ids();
         String query = """

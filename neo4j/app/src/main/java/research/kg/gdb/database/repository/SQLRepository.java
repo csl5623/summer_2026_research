@@ -444,4 +444,241 @@ public class SQLRepository {
         
         return PackageOnPackageMap; 
     }
+
+
+    public List<Map<String, Object>>  update_getVulnerabilities(String lastUpdate){
+
+        List<Map<String, Object>> vulnerabilities = new ArrayList<>();
+        String query= "SELECT * FROM vulnerability_v2 where modified > timestamp(?);";
+        try {
+
+            PreparedStatement stmt = conn.prepareStatement(query);
+            stmt.setString(1, lastUpdate);
+            stmt.setFetchSize(Integer.MIN_VALUE);
+            ResultSet rs = stmt.executeQuery
+            ();
+            
+            while(rs.next()){
+                Map<String, Object> map = new HashMap<>();
+                map.put("id", rs.getString("id"));
+                
+                String summary = "";
+                if (rs.getString("summary") == null){
+                    summary = "no summary";
+                }else{
+                    summary = rs.getString("summary");
+                }
+                map.put("summary",summary);
+			    
+                vulnerabilities.add(map);
+            }
+
+        } catch (Exception e) {
+           e.printStackTrace();
+        }
+        
+        return vulnerabilities;
+        
+    }
+
+    public List<Map<String, Object>> update_getVulnerabilitesOnPackage(String lastUpdate){
+
+        List<Map<String, Object>> vulnOnPackage = new ArrayList<>();
+
+        String query = """
+                SELECT distinct vulnerability_id, package_id, v.modified from vulnerability_tracking.vulnerability_range_v2 r
+                JOIN vulnerability_tracking.vulnerability_v2 v ON v.id = r.vulnerability_id
+                WHERE v.modified > timestamp(?);
+                """;
+
+        try {
+
+            PreparedStatement stm = conn.prepareStatement(query);
+            stm.setString(1, lastUpdate);
+            stm.setFetchSize(100);
+            ResultSet rs = stm.executeQuery();
+
+            while(rs.next()){
+                HashMap<String,Object> map = new HashMap<>();
+                map.put("vuln_id",rs.getString("vulnerability_id"));
+                map.put("package",rs.getInt("package_id"));
+                vulnOnPackage.add(map);
+            }
+            
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return vulnOnPackage;
+    }
+
+    public List<Map<String,Object>> update_getVulnerabilityIntroduced(String lastUpdate){
+
+        List<Map<String, Object>> introduced = new ArrayList<>();
+
+        String query = """
+                "select r.vulnerability_id as vuln_id,v.id as version_id from vulnerability_range_v2 r\n" +
+            "JOIN package_versions_v2 v ON v.package_name_id = package_id\n" +
+            "JOIN vulnerability_v2 vuln ON vuln.id = r.vulnerability_id\n" + //"
+            "AND v.sequence_order = r.introduced_version_order_number 
+            WHERE vuln.modified > timestamp(?);"
+                """;
+        try (PreparedStatement stm = conn.prepareStatement(query);){
+
+            stm.setString(1, lastUpdate);
+            stm.setFetchSize(1000);
+            
+            try(ResultSet rs = stm.executeQuery();){
+
+                while(rs.next()){
+                HashMap<String,Object> map = new HashMap<>();
+                map.put("vuln_id",rs.getString("vuln_id"));
+                map.put("version_id",rs.getInt("version_id"));
+                introduced.add(map);
+            }
+            }
+            
+            
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return introduced;
+
+    }
+
+    public List<Map<String,Object>> update_getVulnerabilityFixed(String lastUpdate){
+
+        List<Map<String, Object>> fixed = new ArrayList<>();
+
+        String query = """
+                "select r.vulnerability_id as vuln_id,v.id as version_id from vulnerability_range_v2 r\n" +
+                "JOIN package_versions_v2 v ON v.package_name_id = package_id\n" +
+                "JOIN vulnerability_tracking.vulnerability_v2 vuln ON vuln.id = r.vulnerability_id \n" +
+                "AND v.sequence_order = r.fixed_version_order_number
+                WHERE vuln.modified > timestamp(?);"
+                "
+                """;
+
+        try (PreparedStatement stm = conn.prepareStatement(query);){
+
+            stm.setString(1, lastUpdate);
+            stm.setFetchSize(1000);
+            try(ResultSet rs = stm.executeQuery();)
+            {
+
+                while(rs.next()){
+                    HashMap<String,Object> map = new HashMap<>();
+                    map.put("vuln_id",rs.getString("vuln_id"));
+                    map.put("version_id",rs.getInt("version_id"));
+                    fixed.add(map);
+                }
+            }
+            
+     
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return fixed;
+    }
+
+    public List<Map<String,Object>> update_getVulnerabilityLastAffected(String lastUpdate){
+
+        List<Map<String, Object>> lastAffected = new ArrayList<>();
+        String query  = """
+            select r.vulnerability_id as vuln_id,v.id as version_id from vulnerability_range_v2 r
+            JOIN package_versions_v2 v ON v.package_name_id = package_id
+            "JOIN vulnerability_tracking.vulnerability_v2 vuln ON vuln.id = r.vulnerability_id
+            AND v.sequence_order = r.last_affected_version_order_number;
+            WHERE vuln.modified > timestamp(?);"
+            """;
+        try (PreparedStatement stm = conn.prepareStatement(query);){
+
+            stm.setString(1, lastUpdate);
+            stm.setFetchSize(100);
+
+            try(ResultSet rs = stm.executeQuery(
+            );)
+            
+            {
+
+                while(rs.next()){
+                    HashMap<String,Object> map = new HashMap<>();
+                    map.put("vuln_id",rs.getString("vuln_id"));
+                    map.put("version_id",rs.getInt("version_id"));
+                    lastAffected.add(map);
+            }
+
+            }
+        
+            
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return lastAffected;
+    }
+
+
+    public List<Map<String, Object>> update_vulnerabilityAffectPackageVersion(String lastUpdate){
+
+        List<Map<String, Object>> affectedVersions = new ArrayList<>();
+
+        String query = """
+                
+        select r.vulnerability_id as vuln_id,v.id as version_id,vuln.modified from vulnerability_range_v2 r
+        JOIN package_versions_v2 v ON v.package_name_id =r.package_id
+        JOIN vulnerability_v2 vuln ON vuln.id = r.vulnerability_id
+        AND v.sequence_order = r.introduced_version_order_number
+        WHERE vuln.modified > timestamp(?);
+                """;
+
+        try (PreparedStatement stm = conn.prepareStatement(query);){
+            stm.setString(1, lastUpdate);
+            stm.setFetchSize(100);
+            try(ResultSet rs = stm.executeQuery();)
+            {
+                while(rs.next()){
+                    HashMap<String,Object> map = new HashMap<>();
+                    map.put("vuln_id",rs.getString("vulnerability_id"));
+                    map.put("version_id",rs.getInt("package_version_id"));
+                    affectedVersions.add(map);
+            }
+
+            }
+          
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return affectedVersions;
+    }
+
+
+    public List<Map<String, Object>> update_cve_ids(String lastUpdate){
+
+        List<Map<String, Object>> cve_ids = new ArrayList<>();
+        String query = """
+                select vulnerability_id, cve_id from CVE_v2 c
+                JOIN vulnerability_tracking.vulnerability_v2 vuln ON vuln.id = c.vulnerability_id
+                WHERE vuln.modified > timestamp(?);
+                """;
+        try (PreparedStatement stm = conn.prepareStatement(query);){
+            stm.setString(1, lastUpdate);
+            stm.setFetchSize(100);
+            try(ResultSet rs = stm.executeQuery();)
+            {
+                while(rs.next()){
+                    HashMap<String,Object> map = new HashMap<>();
+                    map.put("vuln_id",rs.getString("vulnerability_id"));
+                    map.put("cve_id",rs.getString("cve_id"));
+                    cve_ids.add(map);
+            }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return cve_ids;
+    }
 }

@@ -51,9 +51,7 @@ def normalize(name):
     return re.sub(r"[-_.]+", "-", name).lower()
     
 def read_json_file(jsonFile,packages_versions_map,versions_id_map,conn,name_versions_set,packages_name_id_map):
-    
     versions_upload_time = dict()
-    
     with open(jsonFile,'r') as file:
         for line_batch in batched(file, 1000):
             batch_list = list()

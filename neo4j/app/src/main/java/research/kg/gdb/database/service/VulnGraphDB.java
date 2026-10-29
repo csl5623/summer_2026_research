@@ -5,6 +5,7 @@ import java.sql.DriverManager;
 
 
 import research.kg.gdb.database.repository.SQLRepository;
+import research.kg.gdb.database.repository.Neo4JBolt;
 import research.kg.gdb.database.repository.Neo4jConfig;
 
 
@@ -34,33 +35,27 @@ public class VulnGraphDB {
 	}
 
 	public static void main(String[] args) {
-		final String neo4jFolder = "DB_FOLDER", database = "database";
 		
-		String stringURL = "jdbc:mysql://localhost:3306/vulnerability_tracking?useCursorFetch=true";
-		String username = "root"; 
-		String password = "carlitaxbarca";
-		Connection conn = null;
-		try {
-			 conn = DriverManager.getConnection(stringURL, username, password);
-		} catch (Exception e) {
+		// String stringURL = "jdbc:mysql://localhost:3306/vulnerability_tracking?useCursorFetch=true";
+		// String username = "root"; 
+		// String password = "carlitaxbarca";
+		// Connection conn = null;
+		// try {
+		// 	 conn = DriverManager.getConnection(stringURL, username, password);
+		// } catch (Exception e) {
 			
-		}
+		// }
 		
-		SQLRepository sqlrepo = new SQLRepository(conn);
-		Neo4jConfig neo4jConfig = new Neo4jConfig(neo4jFolder, database);
-
-		MigrateNeo4j neo4jMigrate = new MigrateNeo4j(sqlrepo,neo4jConfig);
-		UpdateNeo4j updateClass = new UpdateNeo4j(sqlrepo, neo4jConfig);
+		// SQLRepository sqlrepo = new SQLRepository(conn);
+		
+		
 		// neo4jMigrate.createCVENodes();
 		// neo4jMigrate.exportDatabase("GRAPH_ML.graphml");
 
 		try {
 			
-			// neo4jMigrate.migrateInitialLoad();
-			// String lsSQL = updateClass.getLatestUpdateTime();
-			// sqlrepo.updatePackage(lsSQL);
-			// updateClass.PackageOnPackageRelationship();
-			// updateClass.versionOnPackageRelationship();
+			Neo4JBolt neo4jConfig = new Neo4JBolt();
+
 		}catch (Exception e){
 			
 		}
@@ -89,7 +84,7 @@ public class VulnGraphDB {
         //     tx.commit();
 		// }
 
-		neo4jConfig.shutdown();
+		// neo4jConfig.shutdown();
 	}
 
 }

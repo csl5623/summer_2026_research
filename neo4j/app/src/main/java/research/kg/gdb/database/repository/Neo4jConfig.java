@@ -12,10 +12,13 @@ import org.neo4j.graphdb.GraphDatabaseService;
 
 public class Neo4jConfig {
 
+
+	final String neo4jFolder = "DB_FOLDER", database = "database";
+
     private GraphDatabaseService graphdb;
     private DatabaseManagementService service;
 
-    public Neo4jConfig(String neo4jFolder, String database){
+    public Neo4jConfig(){
         this.service = getNeo4jConnection(neo4jFolder, database);
         this.graphdb = service.database(GraphDatabaseSettings.initial_default_database.defaultValue());
     }
@@ -27,9 +30,7 @@ public class Neo4jConfig {
 				.setConfig(GraphDatabaseSettings.preallocate_logical_logs, false)
 				.setConfig(GraphDatabaseSettings.memory_transaction_database_max_size, 0l)
 				// This cleans the transaction files every 5 secs.
-				.setConfig(GraphDatabaseSettings.check_point_interval_time, Duration.ofSeconds(5l))
-				.setConfig(BoltConnector.enabled, true)
-    			.setConfig(BoltConnector.listen_address, new SocketAddress("localhost", 7687));
+				.setConfig(GraphDatabaseSettings.check_point_interval_time, Duration.ofSeconds(5l));
 
 		DatabaseManagementService service = builder.build();
 

@@ -6,5 +6,5 @@ with GraphDatabase.driver(URI) as driver:
     driver.verify_connectivity()
     
     with driver.session() as session:
-        result = session.run("MATCH (n) RETURN count(n) AS count")
+        result = session.run("MATCH (p:Package) RETURN count(p) AS count")
         print(result.single()["count"])
