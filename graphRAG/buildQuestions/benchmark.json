@@ -1,0 +1,58 @@
+[
+    {
+        "id": 1,
+        "question": "Does package websockets have version 3.3?",
+        "type": "True/False",
+        "parameters": [
+            {
+                "name": "Package",
+                "isNeeded": true,
+                "value": "websockets"
+            },
+            {
+                "name": "Version",
+                "isNeeded": true,
+                "value": "3.3"
+            }
+        ],
+        "options": null
+    },
+    {
+        "id": 4,
+        "question": "What is the total number of version for Package websockets",
+        "type": "Open Ended",
+        "parameters": [
+            {
+                "name": "Package",
+                "isNeeded": true,
+                "value": "websockets"
+            }
+        ],
+        "options": null
+    },
+    {
+        "id": 5,
+        "question": "What are the packages with most versions?",
+        "type": "Open Ended",
+        "parameters": [],
+        "options": null
+    },
+    {
+        "id": 6,
+        "question": "Which of the following is a version of package websockets?",
+        "type": "Multiple Choice",
+        "parameters": [
+            {
+                "name": "Package",
+                "isNeeded": true,
+                "value": "websockets"
+            }
+        ],
+        "options": {
+            "A": "0.21.0",
+            "B": "13.0.1",
+            "C": "0.17.2",
+            "D": "0.17.3"
+        }
+    }
+]
